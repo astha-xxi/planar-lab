@@ -38,3 +38,42 @@ export function optimizeFourBar(base:FourBarParameters,target:Point[],iterations
  bestScore=score(best);let span=35;for(let k=0;k<iterations;k++){const key=(['crank','coupler','rocker'] as const)[k%3];const direction=((Math.floor(k/3)%2)===0?1:-1);const candidate={...best,[key]:Math.max(20,Math.min(240,best[key]+direction*span))};const v=score(candidate);if(v<bestScore){best=candidate;bestScore=v;}if(k%30===29)span*=.82;}
  return {parameters:best,score:bestScore};
 }
+
+export type Point2D = Point;
+
+export type DyadSolution = {
+ point: Point2D;
+ branch: 'open' | 'crossed';
+};
+
+export function solveRRDyad(A: Point2D, B: Point2D, L1: number, L2: number): DyadSolution[] {
+ const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy);
+ if(![A.x,A.y,B.x,B.y,L1,L2,d].every(Number.isFinite)||d===0||L1<0||L2<0||d>L1+L2||d<Math.abs(L1-L2)) return [];
+ const a=(L1*L1-L2*L2+d*d)/(2*d);
+ const h2=L1*L1-a*a;
+ if(h2 < -1e-10) return [];
+ const h=Math.sqrt(Math.max(0,h2)),cx=A.x+a*dx/d,cy=A.y+a*dy/d;
+ const rx=-dy*h/d,ry=dx*h/d;
+ const p1={x:cx+rx,y:cy+ry},p2={x:cx-rx,y:cy-ry};
+ if(h<=1e-10) return [{point:p1,branch:'open'}];
+ return [{point:p1,branch:'open'},{point:p2,branch:'crossed'}];
+}
+
+export function solveRPDyad(A: Point2D, L: number, C: Point2D, unitDir: Point2D): DyadSolution[] {
+ if(![A.x,A.y,L,C.x,C.y,unitDir.x,unitDir.y].every(Number.isFinite)||L<0) return [];
+ const magnitude=Math.hypot(unitDir.x,unitDir.y);
+ if(magnitude<1e-12) return [];
+ const u={x:unitDir.x/magnitude,y:unitDir.y/magnitude};
+ const acx=C.x-A.x,acy=C.y-A.y;
+ const a=u.x*u.x+u.y*u.y;
+ const b=2*(acx*u.x+acy*u.y);
+ const c=acx*acx+acy*acy-L*L;
+ const discriminant=b*b-4*a*c;
+ if(discriminant < -1e-10) return [];
+ const sqrtDisc=Math.sqrt(Math.max(0,discriminant));
+ const t1=(-b+sqrtDisc)/(2*a),t2=(-b-sqrtDisc)/(2*a);
+ const p1={x:C.x+t1*u.x,y:C.y+t1*u.y};
+ const p2={x:C.x+t2*u.x,y:C.y+t2*u.y};
+ if(discriminant<=1e-10) return [{point:p1,branch:'open'}];
+ return [{point:p1,branch:'open'},{point:p2,branch:'crossed'}];
+}
